@@ -1,0 +1,3 @@
+livekit-agents[anthropic,elevenlabs,silero,turn-detector]~=1.8
+claude-agent-sdk>=0.2
+python-dotenv

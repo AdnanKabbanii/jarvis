@@ -7,8 +7,7 @@ memory/transcripts/   one markdown file per session, searched by the `recall` to
 memory/archive/       notes that have been consolidated into profile.md
 
 "Dreaming" (consolidate): when notes.md grows past a threshold, Claude merges it into
-profile.md so the always-on prompt stays small and current - the same pattern ChatGPT
-and Claude use, instead of retrieval on every turn.
+profile.md so the always-on prompt stays small and current. No retrieval per turn.
 """
 
 from __future__ import annotations

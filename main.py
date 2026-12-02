@@ -1,4 +1,4 @@
-r"""Jarvis — Lebanese/English voice assistant.
+r"""Jarvis: a Lebanese/English voice assistant.
 
 Voice loop:  mic -> ElevenLabs Scribe v2 Realtime -> Claude -> ElevenLabs TTS -> speaker
 Hands:       run_task() -> Claude Agent SDK (Playwright browser, files, shell) in the background
@@ -66,7 +66,7 @@ class Jarvis(Agent):
         self.runner = runner
 
     async def on_enter(self) -> None:
-        # No spoken intro — just a short chime so you know it's listening.
+        # No spoken intro, just a short chime so you know it's listening.
         # Goes through say() so it plays inside the normal speech pipeline.
         if self.session.tts is not None:
             self.session.say("(online)", audio=sounds.frames(sounds.online_chime()), add_to_chat_ctx=False)
@@ -260,7 +260,7 @@ async def entrypoint(ctx: JobContext) -> None:
             ),
         )
     else:
-        log.warning("ELEVEN_API_KEY / ELEVEN_VOICE_ID not set — running in TEXT mode "
+        log.warning("ELEVEN_API_KEY / ELEVEN_VOICE_ID not set, running in TEXT mode "
                     "(in console, type your messages; press Ctrl+B if it asks for audio)")
         session = AgentSession(llm=llm)
 

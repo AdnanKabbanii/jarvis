@@ -1,135 +1,135 @@
 # Jarvis
 
-Lebanese/English voice assistant that talks in real time and can actually do things
-(its own browser, files, shell) in the background.
+A voice assistant that speaks Lebanese Arabic and English (mixed in the same sentence, the way people actually talk) and can do things on your computer while you keep talking to it.
+
+You talk, it answers out loud in about a second. If you ask for something that needs a browser, files or a shell, it hands the job to a background Claude agent, keeps chatting, and tells you the result when it's done.
 
 ```
-mic ──► ElevenLabs Scribe v2 Realtime ──► Claude (voice) ──► ElevenLabs TTS ──► speaker
-                                              │
-                                   run_task() │ async
-                                              ▼
-                              Claude Agent SDK (task runner)
-                        Playwright browser (MCP) · files · shell · web
-                                              │
-                                 result ──► spoken back to you
+mic ──► ElevenLabs Scribe (STT) ──► Claude (voice) ──► ElevenLabs TTS ──► speaker
+                                         │
+                              run_task() │ async
+                                         ▼
+                          Claude Agent SDK (task runner)
+                    Playwright browser (MCP) · files · shell · web
+                                         │
+                            result ──► spoken back to you
 ```
 
-- `main.py` — the voice loop (LiveKit Agents). Turn detection, barge-in, preemptive generation.
-- `jarvis/task_runner.py` — one persistent Claude Agent SDK session with a logged-in Chromium profile.
-- `jarvis/prompts.py` — the Lebanese persona and the task-runner rules (no credentials, confirm before irreversible actions).
-- `scripts/list_voices.py` — find your `ELEVEN_VOICE_ID`.
+Built on [LiveKit Agents](https://github.com/livekit/agents), the [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python) and ElevenLabs. Developed and tested on Windows.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `main.py` | The voice loop: turn detection, barge-in, preemptive generation, the tools the voice model can call |
+| `jarvis/task_runner.py` | One long-lived Claude Agent SDK session with its own Chromium profile |
+| `jarvis/prompts.py` | The persona and the task-runner rules |
+| `jarvis/memory.py` | Markdown-file memory: profile, notes, transcripts, recall |
+| `scripts/` | Voice lookup, memory import/consolidation, latency probes, a text-mode smoke test |
 
 ## Setup
 
-1. Keys → copy `.env.example` to `.env` and fill in `ANTHROPIC_API_KEY`, `ELEVEN_API_KEY`.
-2. Voice → Professional Voice Clone in the ElevenLabs UI (Creator plan+). Record or upload 30–60+ min of yourself
-   talking naturally in Lebanese (not reading their English/MSA scripts), one style, one mic. After fine-tuning:
-   ```bash
-   .venv/Scripts/python scripts/list_voices.py leban
-   ```
-   and put the ID in `ELEVEN_VOICE_ID`.
-3. Install (Python 3.11+, Node.js for Playwright MCP):
-   ```bash
-   python -m venv .venv
-   .venv/Scripts/pip install -r requirements.txt
-   .venv/Scripts/python main.py download-files
-   npx -y playwright install chromium
-   ```
+You need Python 3.11+, Node.js (for Playwright MCP), the [LiveKit CLI](https://docs.livekit.io/home/cli/) and API keys for Anthropic and ElevenLabs.
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt
+.venv/Scripts/python main.py download-files
+npx -y playwright install chromium
+```
+
+Copy `.env.example` to `.env` and fill in `ANTHROPIC_API_KEY`, `ELEVEN_API_KEY` and `JARVIS_USER_NAME`.
+
+Then pick a voice. Either add a library voice in ElevenLabs, or make a Professional Voice Clone of yourself (Creator plan or higher; 30-60 minutes of natural Lebanese speech, one mic, one style works far better than reading their scripts). Find its ID with:
+
+```bash
+.venv/Scripts/python scripts/list_voices.py leban
+```
+
+and put it in `ELEVEN_VOICE_ID`. Without a voice ID, Jarvis runs in text mode.
 
 ## Run
 
-Local, on your mic and speakers (no LiveKit account needed). Uses the LiveKit CLI (`winget install LiveKit.LiveKitCLI`):
+Locally on your mic and speakers. No LiveKit account needed for this.
 
 ```powershell
 .\jarvis.ps1                # audio, default mic
+.\jarvis.ps1 -Mic C920      # pick a mic by name substring
 .\jarvis.ps1 -Text          # text only
-.\jarvis.ps1 -Mic C920      # other mic (name substring)
 .\jarvis.ps1 -ListDevices
 ```
 
-Or directly: activate the venv, then `lk agent console main.py`.
-(`python main.py console` still works but LiveKit has deprecated it. Note: `lk` looks for `python3`, so copy `.venv/Scripts/python.exe` to `python3.exe` next to it on Windows.)
+Or activate the venv and run `lk agent console main.py`. `lk` looks for `python3`, so on Windows copy `.venv/Scripts/python.exe` to `python3.exe` next to it.
 
-Later, for a web/phone client: create a free LiveKit Cloud project, `lk cloud auth`, add `LIVEKIT_URL/API_KEY/API_SECRET` to `.env`,
-run `lk agent dev`, and connect with the LiveKit Agents Playground or the `agent-starter-react` template.
+For a web or phone client, create a LiveKit Cloud project (the free Build plan is enough), run `lk cloud auth`, add `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` to `.env`, start `lk agent dev`, and connect with the Agents Playground or the `agent-starter-react` template.
 
-## Two "ears" modes
+## Two listening modes
 
-`JARVIS_EARS` in `.env` picks who listens and thinks:
+`JARVIS_EARS` decides who hears you:
 
 | | `scribe` (default) | `openai` |
 |---|---|---|
-| Pipeline | mic → Scribe v2 Realtime → Claude Sonnet 5 → ElevenLabs | mic → **gpt-realtime-2.1** (hears audio, text out) → ElevenLabs |
-| Turn detection | local VAD + Scribe server VAD | semantic VAD inside the model (`JARVIS_EAGERNESS`) |
-| Latency to first word | ~1.2–1.5 s | ~0.7–0.9 s |
-| Needs | ElevenLabs + Anthropic keys | + `OPENAI_API_KEY` |
+| Pipeline | Scribe v2 Realtime → Claude → ElevenLabs | gpt-realtime hears the audio, replies as text → ElevenLabs |
+| Turn detection | Local VAD + Scribe server VAD | Semantic VAD inside the model (`JARVIS_EAGERNESS`) |
+| Time to first word | ~1.2-1.5 s | ~0.7-0.9 s |
+| Keys | Anthropic, ElevenLabs | Plus `OPENAI_API_KEY` |
 
-Either way the voice is yours (ElevenLabs) and the hands are Claude (`run_task`).
+In both modes the voice is ElevenLabs and the tasks go to Claude.
 
-## How a task flows
+## What a task looks like
 
 1. You: "افتح الـ Amazon وشوف كم سعر الـ AirPods Pro"
-2. Voice Claude calls `run_task("Open amazon.com, search for AirPods Pro, report the price of the official Apple listing")` and says "ماشي، عم شوف".
-3. The task runner drives Chromium through Playwright MCP, then returns a 1–3 sentence result.
-4. Jarvis interrupts with the answer in whatever language you were using.
+2. The voice model calls `run_task("Open amazon.com, search for AirPods Pro, report the price of the official Apple listing")` and says "ماشي، عم شوف".
+3. The task runner drives Chromium through Playwright MCP and returns a one to three sentence result.
+4. Jarvis cuts in with the answer, in whichever language you were speaking.
 
-Anything that sends / posts / pays / deletes requires a spoken "yes" first (enforced in both prompts). Passwords, cards and CAPTCHAs are never touched — Jarvis stops and tells you to do that step.
-The first time a site needs login, do it yourself in the Jarvis browser (`browser-profile/` keeps you signed in).
+Anything that sends, posts, pays or deletes needs a spoken yes first; both prompts enforce this. Jarvis never types passwords or card numbers and never solves CAPTCHAs. It stops and asks you to do that step. The first time a site needs a login, sign in yourself in the Jarvis browser window; `browser-profile/` keeps the session.
 
-Task logs land in `tasks/NNNN.log`.
+Task logs go to `tasks/NNNN.log`.
 
-## Memory (what Jarvis knows about you)
+## Memory
 
-- `memory/profile.md` — curated facts. Build it from your ChatGPT / Claude memories:
-  1. `.venv\Scripts\python scripts\import_memory.py --prompt` → paste that prompt into ChatGPT and into Claude.
-  2. Save each answer as `memory/imports/chatgpt.md`, `memory/imports/claude.md` (Claude also has Settings → Memory → export).
-  3. `.venv\Scripts\python scripts\import_memory.py` → Claude merges and dedupes them into `profile.md`. Edit it freely.
-- `memory/notes.md` — Jarvis appends here via its `remember` tool when you tell it something worth keeping. Delete lines you don't want.
-- Both files are injected into the voice and task prompts at startup (so restart after editing). Everything in them is sent to the model providers with each turn — keep secrets out.
-- **Dreaming**: `jarvis.ps1` runs `scripts/consolidate_memory.py` before each start; once `notes.md` reaches 25 lines, Claude folds them into `profile.md` (updating/deduping) and archives the raw notes in `memory/archive/`. Same pattern ChatGPT ("Dreaming") and Claude use — always-on core memory, tidied in the background, no retrieval per turn.
-- **Transcripts + recall**: each session is saved to `memory/transcripts/`; the `recall` tool searches notes and transcripts when you ask "what did I tell you about…".
+Everything lives in `memory/` as plain markdown you can edit:
+
+- `profile.md` holds curated facts about you. To seed it from ChatGPT or Claude, run `scripts/import_memory.py --prompt`, paste the prompt into each assistant, save the answers to `memory/imports/chatgpt.md` and `memory/imports/claude.md`, then run `scripts/import_memory.py` to merge them.
+- `notes.md` is where the `remember` tool appends things you tell it.
+- `transcripts/` gets one file per session. The `recall` tool searches these and your notes.
+
+`jarvis.ps1` runs `scripts/consolidate_memory.py` on every start. Once `notes.md` reaches 25 lines, Claude folds them into `profile.md` and moves the raw notes to `memory/archive/`.
+
+Profile and notes are loaded into the prompts at startup, so restart after editing them. They are sent to the model providers on every turn. Don't put secrets in them.
 
 ## Tuning latency
 
-| Knob | Where | Effect |
+| Setting | Where | Effect |
 |---|---|---|
-| `JARVIS_CHAT_MODEL` / `JARVIS_TASK_MODEL` | `.env` | `claude-sonnet-5` (default). Opus 5 is smarter but ~1 s slower per turn |
-| `JARVIS_TTS_MODEL` | `.env` | `eleven_flash_v2_5` (default, ~75 ms, what your PVC is fine-tuned on) or `eleven_v3_conversational` (~280 ms, more expressive, for library voices) |
-| `min_endpointing_delay` / `max_endpointing_delay` | `main.py` | How long Jarvis waits after you stop talking |
-| `preemptive_generation=True` | `main.py` | Starts thinking before the turn is confirmed |
+| `JARVIS_CHAT_MODEL`, `JARVIS_TASK_MODEL` | `.env` | Sonnet by default. Opus is smarter and about 1 s slower per turn |
+| `JARVIS_TTS_MODEL` | `.env` | `eleven_flash_v2_5` (~75 ms, what voice clones are tuned on) or `eleven_v3_conversational` (~280 ms, more expressive) |
+| `endpointing` `min_delay` / `max_delay` | `main.py` | How long Jarvis waits after you stop talking |
+| `preemptive_generation` | `main.py` | Start generating before the turn is confirmed |
 
-Target: ~0.8–1.0 s from you stopping to Jarvis's first word.
+The target is 0.8-1.0 s from when you stop talking to the first word back.
 
-## Costs and plans (Sept 2026)
+## Cost
 
-| Service | Plan | Price |
-|---|---|---|
-| Anthropic API | Console, pay-as-you-go (Claude Pro/Max subscription does **not** cover the API or the Agent SDK) | Opus 5 $5 / $25 per M tokens in/out · Sonnet 5 $2 / $10 · Haiku 4.5 $1 / $5 · cached input at 10% |
-| OpenAI API (only for `JARVIS_EARS=openai`) | Platform account, pay-as-you-go | gpt-realtime-2.1: $32 / M audio input tokens ≈ $0.019 per minute of listening (silence is free); text output at token rates |
-| ElevenLabs | **Creator $22/mo** (Professional Voice Cloning, 1 slot, 121k credits). Starter $6 if you use a library voice. Free tier: no commercial license, ~20 min of use. | STT Scribe v2 Realtime $0.39/hr · TTS Flash / v3 conversational $0.05 per 1k chars · overage pay-as-you-go |
-| LiveKit | Nothing for console mode. Cloud **Build** plan free (1,000 agent min + 5,000 WebRTC min / month) when you add a web/phone client. Self-host is free. | $0 |
-| Playwright / Chromium / turn detector / VAD | — | $0 |
+Rough numbers from late 2026; check current pricing.
 
-**Per hour of open session** (~40 exchanges, Jarvis speaks ~15 min):
-STT $0.39 + TTS ~$0.75 + voice LLM ~$0.60 (Opus 5) / ~$0.25 (Sonnet 5) ≈ **$1.75/hr Opus, $1.40/hr Sonnet**.
-Each browser/file task on top: **$0.30–$1.50** (capped by `JARVIS_TASK_BUDGET_USD`, default 2).
+An hour with the session open (about 40 exchanges, Jarvis talking for 15 minutes) comes to around $1.40 on Sonnet or $1.75 on Opus: $0.39 for Scribe, about $0.75 for TTS, the rest for the voice model. Each browser or file task adds $0.30-1.50, capped by `JARVIS_TASK_BUDGET_USD` (default 2).
 
-**ElevenLabs credits:** ~27k credits per session-hour, 73% of it STT, because Scribe streams for as long as the session is open.
-Creator ≈ 4.5 h/month before overage; Pro ($99) ≈ 22 h. A wake word / push-to-talk and an idle timeout cut that by most of it.
+Most ElevenLabs credits go to STT, because Scribe streams the whole time the session is open. The Creator plan covers about 4.5 hours a month. A wake word or idle timeout would cut that a lot (see below).
 
-**Typical personal use** (30 min/day + a few tasks): ≈ $50–75/month on Opus 5, ≈ $40–50 on Sonnet 5.
+LiveKit costs nothing in console mode. A Claude Pro/Max subscription does not cover API or Agent SDK usage; you need a pay-as-you-go Anthropic Console key.
 
-## Next steps
+## Ideas / not done yet
 
-- Wake word ("Jarvis") with openWakeWord or Picovoice Porcupine so the mic only streams when addressed.
-- Idle timeout: close the session after N minutes of silence.
-- Test Speechmatics as an STT alternative — it explicitly claims Levantine + Arabic/English code-switching.
-- Web/phone client via LiveKit Cloud Build plan.
-- More hands: Gmail, calendar, home automation as MCP servers in `task_runner.py`.
+- Wake word ("Jarvis") with openWakeWord or Porcupine, so the mic only streams when addressed
+- Close the session after a few minutes of silence
+- Try Speechmatics for STT; it claims Levantine and Arabic/English code-switching support
+- More tools for the task runner: Gmail, calendar, home automation as MCP servers
 
 ## Contributing
 
-Issues and pull requests are welcome. Never commit your `.env`, `memory/`, `tasks/` or `browser-profile/` — they hold your keys, personal memory and logged-in sessions (all are git-ignored).
+Issues and pull requests are welcome. `.env`, `memory/`, `tasks/` and `browser-profile/` are git-ignored because they hold your keys, your personal memory and your logged-in browser sessions. Keep it that way.
 
 ## License
 

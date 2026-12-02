@@ -28,22 +28,27 @@ mic ──► ElevenLabs Scribe v2 Realtime ──► Claude (voice) ──► E
    .venv/Scripts/python scripts/list_voices.py leban
    ```
    and put the ID in `ELEVEN_VOICE_ID`.
-3. Already done on this machine: `.venv` with all deps, turn-detector/VAD models, Playwright MCP + Chromium.
-   On a fresh machine: `python -m venv .venv && .venv/Scripts/pip install -r requirements.txt && .venv/Scripts/python main.py download-files && npx -y playwright install chromium`.
+3. Install (Python 3.11+, Node.js for Playwright MCP):
+   ```bash
+   python -m venv .venv
+   .venv/Scripts/pip install -r requirements.txt
+   .venv/Scripts/python main.py download-files
+   npx -y playwright install chromium
+   ```
 
 ## Run
 
-Local, on your mic and speakers (no LiveKit account needed). Uses the LiveKit CLI (`winget install LiveKit.LiveKitCLI`, already installed here):
+Local, on your mic and speakers (no LiveKit account needed). Uses the LiveKit CLI (`winget install LiveKit.LiveKitCLI`):
 
 ```powershell
-.\jarvis.ps1                # audio, Razer mic
+.\jarvis.ps1                # audio, default mic
 .\jarvis.ps1 -Text          # text only
 .\jarvis.ps1 -Mic C920      # other mic (name substring)
 .\jarvis.ps1 -ListDevices
 ```
 
-Or directly: activate the venv, then `lk agent console --input-device Razer main.py`.
-(`python main.py console` still works but LiveKit has deprecated it. Note: `lk` looks for `python3`, so the venv has a `python3.exe` copy.)
+Or directly: activate the venv, then `lk agent console main.py`.
+(`python main.py console` still works but LiveKit has deprecated it. Note: `lk` looks for `python3`, so copy `.venv/Scripts/python.exe` to `python3.exe` next to it on Windows.)
 
 Later, for a web/phone client: create a free LiveKit Cloud project, `lk cloud auth`, add `LIVEKIT_URL/API_KEY/API_SECRET` to `.env`,
 run `lk agent dev`, and connect with the LiveKit Agents Playground or the `agent-starter-react` template.
@@ -121,3 +126,11 @@ Creator ≈ 4.5 h/month before overage; Pro ($99) ≈ 22 h. A wake word / push-t
 - Test Speechmatics as an STT alternative — it explicitly claims Levantine + Arabic/English code-switching.
 - Web/phone client via LiveKit Cloud Build plan.
 - More hands: Gmail, calendar, home automation as MCP servers in `task_runner.py`.
+
+## Contributing
+
+Issues and pull requests are welcome. Never commit your `.env`, `memory/`, `tasks/` or `browser-profile/` — they hold your keys, personal memory and logged-in sessions (all are git-ignored).
+
+## License
+
+[MIT](LICENSE) © Adnan Kabbani

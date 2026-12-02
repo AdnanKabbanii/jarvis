@@ -4,7 +4,7 @@ import os
 
 from . import memory
 
-USER_NAME = os.getenv("JARVIS_USER_NAME", "Adnan")
+USER_NAME = os.getenv("JARVIS_USER_NAME", "the user")
 
 # The voice LLM only ever *talks*. Everything that touches the world goes
 # through run_task() -> Claude Agent SDK, so this prompt is about persona,

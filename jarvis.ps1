@@ -1,10 +1,10 @@
 # Launch Jarvis locally on your mic/speakers via the LiveKit CLI.
-#   .\jarvis.ps1                 # audio, Razer mic
+#   .\jarvis.ps1                 # audio, default mic
 #   .\jarvis.ps1 -Text           # text mode (no audio)
 #   .\jarvis.ps1 -Mic C920       # pick another mic by name substring
 #   .\jarvis.ps1 -ListDevices
 param(
-    [string]$Mic = "Razer",
+    [string]$Mic = "",
     [string]$Speaker = "",
     [switch]$Text,
     [switch]$ListDevices,
@@ -23,7 +23,7 @@ python scripts\consolidate_memory.py
 
 $args = @("agent", "console")
 if ($Text) { $args += "--text" } else {
-    $args += @("--input-device", $Mic)
+    if ($Mic) { $args += @("--input-device", $Mic) }
     if ($Speaker) { $args += @("--output-device", $Speaker) }
 }
 if ($Record) { $args += "--record" }
